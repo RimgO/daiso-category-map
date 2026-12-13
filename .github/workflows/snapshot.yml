@@ -1,0 +1,15 @@
+name: snapshot
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  snap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sSL -A "Mozilla/5.0 (compatible; daiso-category-map/1.0)" -o raw/latest.html https://tokubai.co.jp/news/articles/7365
+          ls -la raw
+          git config user.name github-actions[bot]
+          git config user.email 41898283+github-actions[bot]@users.noreply.github.com
+          git add raw && git commit -m "snapshot" && git push
