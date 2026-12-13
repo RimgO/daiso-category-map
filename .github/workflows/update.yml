@@ -1,0 +1,58 @@
+name: update-and-deploy
+
+on:
+  schedule:
+    # 毎日 06:17 JST（記事は月1回ほど不定期に上書きされるため日次で確認。変化がなければコミットしない）
+    - cron: "17 21 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update-and-deploy
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 記事を取得して差分があれば版を追加
+        id: update
+        if: github.event_name != 'push'
+        run: python scripts/update.py
+      - name: コミット
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data index.html raw
+          git commit -m "データ更新: ${{ steps.update.outputs.label }}版"
+          git push
+      - name: Pages 用ファイルをまとめる
+        run: |
+          mkdir -p _site
+          cp -r index.html data .nojekyll _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
